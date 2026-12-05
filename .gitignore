@@ -1,0 +1,32 @@
+
+# Original project documents
+data/raw/
+
+# Extracted DPR content
+data/processed/
+
+# Backup files
+*_backup.py
+*.bak
+
+# Generated outputs
+outputs/
+
+# Large and sensitive documents
+*.pdf
+*.xlsx
+*.pptx
+*.kmz
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
