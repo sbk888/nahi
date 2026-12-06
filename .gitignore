@@ -30,3 +30,12 @@ venv/
 .env
 .env.*
 !.env.example
+# Local tool state
+.agents/
+.claude/
+.gemini/
+.jolli/
+.mcp.json
+
+# Sample outputs derived from NHAI documents
+docs/sample_*.json

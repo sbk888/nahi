@@ -1,27 +1,30 @@
 # HighwayGuard AI
 
-Evidence-linked, rule-based review assistant for National Highway DPRs.
-Built for the NHAI Innovation Hackathon 8.0 (technical-schedule validation and
-cross-document consistency checking). It assists the reviewing officer; it does
-not replace them. Every finding is marked **Pending Human Review**.
+Evidence-linked, rule-based review assistant for National Highway DPRs, built
+for the NHAI Innovation Hackathon 8.0 (technical-schedule validation and
+cross-document consistency checking). It assists the reviewing officer and does
+not replace them: every finding is marked **Pending Human Review**.
 
 ## What it does
 1. Extracts text from DPR PDFs (PyMuPDF), page by page.
-2. Validates the TCS schedule (length arithmetic, chainage order, continuity).
-3. Matches TCS schedule rows to the TCS drawing tables (ranges, lengths, totals).
-4. Checks Schedules A, C and D for internal and cross-document inconsistencies.
-5. Checks schedule chainages against Plan & Profile sheet labels (20 m grid aware).
-6. Produces observations with severity, evidence (document, page, values), the
-   expected value, a clause reference and a recommended action.
-7. Shows everything in a Streamlit dashboard and exports a report.
+2. TCS schedule: length arithmetic, chainage order, continuity.
+3. TCS schedule vs TCS drawings: ranges, lengths, totals, road widths.
+4. Schedules A, C, D: totals, counts, dates, references, clearances, facility locations.
+5. Schedule B vs the TCS schedule: slip / service / connecting roads, underpasses.
+6. Alignment KMZ: stations, end chainage, Schedule A coordinates, spacing.
+7. Curve report: design speed vs Schedule D, K values, minimum radius, curve signs.
+8. Cost estimate: recap formulas vs labels, arithmetic, quantities vs Schedules B and C, broken references.
+9. Plan & Profile: schedule chainages against sheet labels (20 m grid aware).
+10. Dashboard: severity cards, evidence per finding, **cited source pages shown beside each finding**, CSV export.
 
 ## Run
 ```bash
 pip install -r requirements.txt
-# place the PDFs in data/raw/ (not committed - see .gitignore)
-python src/run_pipeline.py            # extract + validate + report
+# put the PDFs, the curve report (.xlsx), cost estimate (.xlsx) and alignment (.kmz)
+# in data/raw/  (not committed - see .gitignore)
+python src/run_pipeline.py              # extract + validate + report
 python src/run_pipeline.py --skip-extract
-streamlit run app/app.py
+python -m streamlit run app/app.py
 ```
 The dashboard's **Document Upload** page also runs the pipeline.
 
@@ -29,9 +32,12 @@ The dashboard's **Document Upload** page also runs the pipeline.
 | Path | Purpose |
 |---|---|
 | `src/extractor.py` | PDF to JSON (page text) |
-| `src/tcs_validator.py` | TCS schedule arithmetic and continuity |
-| `src/drawing_reference_inspector.py`, `cross_document_validator.py` | TCS reference extraction and matching |
-| `src/schedule_consistency_validator.py` | Rule engine for Schedules A, C, D and TCS drawings |
+| `src/tcs_validator.py`, `drawing_reference_inspector.py`, `cross_document_validator.py` | TCS schedule and drawing checks |
+| `src/schedule_consistency_validator.py` | Schedules A, C, D and TCS drawings; shared helpers |
+| `src/schedule_b_validator.py` | Schedule B vs TCS schedule |
+| `src/alignment_validator.py` | KMZ alignment |
+| `src/curve_report_validator.py` | Horizontal and vertical curve report |
+| `src/estimate_validator.py` | Cost estimate |
 | `src/plan_profile_validator.py` + chainage scripts | Plan & Profile chainage evidence |
 | `src/validator.py` | Builds `engineering_observations.json` |
 | `src/run_pipeline.py` | Runs every step in order |
@@ -40,5 +46,4 @@ The dashboard's **Document Upload** page also runs the pipeline.
 
 ## Data confidentiality
 The sample DPR material is provided solely for the Hackathon and must not be
-shared or published. `data/` and `outputs/` are git-ignored. Keep any public
-repository free of NHAI documents and of outputs derived from them.
+shared or published. Keep `data/` and `outputs/` out of any public repository.

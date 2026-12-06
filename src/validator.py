@@ -319,8 +319,19 @@ def generate_observations():
         "unmatched_chainage_investigation.json"
     )
 
-    schedule_data = load_json("schedule_consistency_findings.json")
-    schedule_findings = get_records(schedule_data, "findings")
+    schedule_findings = []
+
+    for findings_file in (
+        "schedule_consistency_findings.json",
+        "schedule_b_findings.json",
+        "alignment_findings.json",
+        "curve_findings.json",
+        "estimate_findings.json"
+    ):
+        for record in get_records(load_json(findings_file), "findings"):
+            record = dict(record)
+            record["_file"] = findings_file
+            schedule_findings.append(record)
 
     tcs_findings = get_records(tcs_data, "findings")
 
@@ -561,8 +572,7 @@ def generate_observations():
                     "source_file": ", ".join(
                         finding.get("source_documents", [])
                     ),
-                    "validation_file":
-                        "schedule_consistency_findings.json",
+                    "validation_file": finding.get("_file"),
                     "rule_id": finding.get("rule_id"),
                     "pages": finding.get("pages"),
                     "extracted_values":

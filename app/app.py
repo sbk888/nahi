@@ -21,9 +21,21 @@ UPLOAD_DIR = BASE_DIR / "data" / "raw" / "uploaded"
 
 sys.path.insert(0, str(BASE_DIR / "src"))
 
+ASSETS = BASE_DIR / "app" / "assets"
+
+
+def _favicon():
+
+    try:
+        from PIL import Image
+        return Image.open(ASSETS / "favicon.png")
+    except Exception:
+        return None
+
+
 st.set_page_config(
-    page_title="HighwayGuard AI",
-    page_icon="🛣️",
+    page_title="HighwayGuard",
+    page_icon=_favicon(),
     layout="wide"
 )
 
@@ -49,74 +61,250 @@ def _stretch_kwargs():
 
 STRETCH = _stretch_kwargs()
 
+# st.image uses "width" (new) or "use_container_width" (old)
+STRETCH_IMAGE = (
+    {"width": "stretch"} if "width" in STRETCH
+    else {"use_container_width": True}
+)
+
 
 # ==================================================
 # STYLING
 # ==================================================
 
 SEVERITY_COLOURS = {
-    "Critical": ("#B91C1C", "#FEE2E2"),
-    "Major": ("#C2410C", "#FFEDD5"),
-    "Minor": ("#A16207", "#FEF9C3"),
-    "Advisory": ("#1D4ED8", "#DBEAFE"),
+    "Critical": ("#FF6B6B", "rgba(255,107,107,.14)"),
+    "Major": ("#FFA24A", "rgba(255,162,74,.14)"),
+    "Minor": ("#E8D06A", "rgba(232,208,106,.12)"),
+    "Advisory": ("#7DB2FF", "rgba(125,178,255,.13)"),
 }
 
 SEVERITY_ICONS = {
-    "Critical": "🔴",
-    "Major": "🟠",
-    "Minor": "🟡",
-    "Advisory": "🔵",
+    "Critical": "",
+    "Major": "",
+    "Minor": "",
+    "Advisory": "",
 }
 
 st.markdown(
     """
     <style>
-    /* ---------- layout ---------- */
-    .block-container {padding-top: 1.6rem; max-width: 1400px;}
-    h1, h2, h3 {letter-spacing: -0.01em;}
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
-    /* ---------- dark navy sidebar ---------- */
-    [data-testid="stSidebar"] {background: #0B1B3A;}
-    [data-testid="stSidebar"] * {color: #E2E8F0;}
-    [data-testid="stSidebar"] hr {border-color: #1E3358;}
-    [data-testid="stSidebar"] label {font-size: 0.93rem;}
+    :root {
+        --bg: #06080C;
+        --surface: #0D1219;
+        --surface-2: #131A24;
+        --line: #1E2835;
+        --text: #E6EAF0;
+        --muted: #8A96A8;
+        --amber: #F5B700;
+        --amber-deep: #A87B00;
+        --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    }
+
+    /* ---------- typography (icons keep their own font) ---------- */
+    html, body, .stApp, p, li, label, input, textarea, button, th, td,
+    h1, h2, h3, h4, h5, h6, .stMarkdown,
+    span:not([data-testid="stIconMaterial"]):not(.material-symbols-rounded) {
+        font-family: var(--sans);
+    }
+    h1, h2, h3 {letter-spacing: -0.02em; font-weight: 600;}
+    [data-testid="stMetricValue"], code, pre, .hg-mono {font-family: var(--mono);}
+
+    /* ---------- canvas ---------- */
+    .stApp {
+        background:
+            radial-gradient(1100px 520px at 85% -8%, rgba(245,183,0,.07), transparent 60%),
+            radial-gradient(900px 500px at -10% 110%, rgba(80,120,200,.06), transparent 60%),
+            var(--bg);
+    }
+    [data-testid="stHeader"] {background: transparent;}
+    .block-container {padding-top: 1.4rem; max-width: 1380px;}
+
+    /* ---------- sidebar ---------- */
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0A0E14 0%, #070A0F 100%);
+        border-right: 1px solid var(--line);
+    }
+    [data-testid="stSidebar"] hr {border-color: var(--line);}
+    [data-testid="stSidebar"] [role="radiogroup"] {gap: 2px;}
     [data-testid="stSidebar"] [role="radiogroup"] label {
-        padding: 6px 10px; border-radius: 8px;
+        padding: 9px 12px; border-radius: 10px; border: 1px solid transparent;
+        transition: all .18s ease; color: var(--muted);
     }
     [data-testid="stSidebar"] [role="radiogroup"] label:hover {
-        background: #13294F;
+        background: var(--surface-2); color: var(--text);
+        transform: translateX(3px);
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+        background: linear-gradient(90deg, rgba(245,183,0,.16), rgba(245,183,0,.02));
+        border-color: rgba(245,183,0,.35); color: #fff;
+        box-shadow: inset 3px 0 0 var(--amber);
+    }
+    [data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child {display: none;}
+    [data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] {
+        background: linear-gradient(90deg, rgba(245,183,0,.16), rgba(245,183,0,.02));
+        border-color: rgba(245,183,0,.35); color: #fff;
+        box-shadow: inset 3px 0 0 var(--amber);
+    }
+    [data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p {color: #fff;}
+
+    /* hide Streamlit's own Deploy button */
+    [data-testid="stAppDeployButton"], .stAppDeployButton {display: none;}
+
+    .hg-brand {display: flex; align-items: center; gap: 12px; padding: 4px 4px 14px 4px;}
+    .hg-brand-mark {
+        width: 44px; height: 44px; border-radius: 13px; flex: none;
+        display: grid; place-items: center;
+        background: linear-gradient(145deg, #1B2330, #0C1118);
+        border: 1px solid #2A3545;
+        box-shadow: 0 10px 24px -8px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07),
+                    0 0 22px rgba(245,183,0,.12);
+    }
+    .hg-brand-mark img {width: 26px; height: 26px;}
+    .hg-brand-name {font-weight: 700; font-size: 1.12rem; color: #fff; line-height: 1.1;}
+    .hg-brand-sub {font-size: .72rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase;}
+
+    /* ---------- hero with a CSS-3D road ---------- */
+    .hg-hero {
+        position: relative; overflow: hidden; border-radius: 24px;
+        border: 1px solid var(--line); padding: 40px 44px 38px 44px; margin-bottom: 24px;
+        min-height: 230px;
+        background:
+            radial-gradient(900px 300px at 78% 110%, rgba(245,183,0,.20), transparent 62%),
+            linear-gradient(180deg, #0C121A 0%, #070A0F 100%);
+        box-shadow: 0 40px 70px -40px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .hg-scene {
+        position: absolute; right: -170px; bottom: -6px; width: 600px; height: 250px;
+        perspective: 460px; perspective-origin: 50% -30%; pointer-events: none;
+        -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 40%);
+                mask-image: linear-gradient(180deg, transparent 0%, #000 40%);
+    }
+    .hg-road {
+        position: absolute; left: 50%; bottom: -30px; width: 440px; height: 700px;
+        margin-left: -220px; transform-origin: 50% 100%; transform: rotateX(72deg);
+        background: linear-gradient(90deg, #0b1016 0%, #1b2430 50%, #0b1016 100%);
+        box-shadow: 0 0 120px rgba(245,183,0,.18);
+    }
+    .hg-road::before {
+        content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 12px; margin-left: -6px;
+        background: repeating-linear-gradient(180deg, var(--amber) 0 54px, transparent 54px 130px);
+        animation: hg-dash 1.1s linear infinite;
+        filter: drop-shadow(0 0 8px rgba(245,183,0,.6));
+    }
+    .hg-road::after {
+        content: ""; position: absolute; inset: 0;
+        border-left: 8px solid #d9dee6; border-right: 8px solid #d9dee6; opacity: .85;
+    }
+    @keyframes hg-dash {to {background-position: 0 130px;}}
+    .hg-eyebrow {
+        font-family: var(--mono); font-size: .72rem; letter-spacing: .18em; color: var(--amber);
+        text-transform: uppercase; margin-bottom: 12px;
+    }
+    .hg-hero h1 {
+        font-size: 3.1rem; line-height: 1.02; margin: 0 0 10px 0; color: #fff; font-weight: 700;
+        letter-spacing: -0.035em; text-shadow: 0 6px 30px rgba(0,0,0,.6);
+    }
+    .hg-hero h1 span {color: var(--amber);}
+    .hg-hero p {color: #A9B4C4; max-width: 470px; position: relative; z-index: 2; font-size: 1.02rem; margin: 0 0 18px 0;}
+    .hg-chips {display: flex; gap: 8px; flex-wrap: wrap;}
+    .hg-chip {
+        font-size: .78rem; padding: 6px 12px; border-radius: 999px; color: #D3DAE6;
+        border: 1px solid #263243; background: rgba(255,255,255,.03);
+        backdrop-filter: blur(6px);
     }
 
-    /* ---------- metric cards ---------- */
+    .hg-bar {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+        padding: 6px 2px 14px 2px; margin-bottom: 8px; border-bottom: 1px solid var(--line);
+    }
+    .hg-bar h2 {margin: 0; font-size: 1.55rem; color: #fff;}
+    .hg-bar span {font-family: var(--mono); font-size: .74rem; color: var(--muted); letter-spacing: .08em;}
+
+    .hg-hero > *:not(.hg-scene) {position: relative; z-index: 2;}
+    @media (max-width: 1100px) {.hg-scene {opacity: .3;}}
+
+    @media (prefers-reduced-motion: reduce) {
+        .hg-road::before {animation: none;}
+        * {transition: none !important;}
+    }
+
+    /* ---------- depth cards ---------- */
     [data-testid="stMetric"] {
-        background: #FFFFFF; border: 1px solid #E2E8F0;
-        border-radius: 12px; padding: 14px 18px;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        position: relative; border-radius: 16px; padding: 18px 20px;
+        background: linear-gradient(160deg, #151D29 0%, #0D1219 70%);
+        border: 1px solid var(--line);
+        box-shadow: 0 18px 30px -18px rgba(0,0,0,.95), 0 2px 0 rgba(255,255,255,.03) inset,
+                    0 -1px 0 rgba(0,0,0,.6) inset;
+        transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+        transform: perspective(900px) rotateX(0deg);
     }
-    [data-testid="stMetricLabel"] {color: #475569;}
-
-    /* ---------- header band ---------- */
-    .hg-header {
-        background: linear-gradient(90deg, #0B1B3A 0%, #12306B 100%);
-        color: #FFFFFF; padding: 18px 24px; border-radius: 14px;
-        margin-bottom: 18px;
+    [data-testid="stMetric"]:hover {
+        transform: perspective(900px) translateY(-5px) rotateX(3deg);
+        border-color: rgba(245,183,0,.45);
+        box-shadow: 0 28px 40px -20px rgba(0,0,0,1), 0 0 0 1px rgba(245,183,0,.08),
+                    0 0 36px -6px rgba(245,183,0,.22);
     }
-    .hg-header h1 {color: #FFFFFF; margin: 0; font-size: 1.6rem;}
-    .hg-header p {color: #CBD5E1; margin: 4px 0 0 0; font-size: 0.92rem;}
+    [data-testid="stMetricLabel"] p {
+        color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .08em;
+    }
+    [data-testid="stMetricValue"] {color: #fff; font-weight: 600;}
 
-    /* ---------- badges ---------- */
+    /* ---------- buttons: bevelled, they press down ---------- */
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 12px; font-weight: 600; padding: .55rem 1.2rem;
+        border: 1px solid #2A3545; background: linear-gradient(180deg, #1A2230, #111721);
+        color: var(--text); box-shadow: 0 4px 0 #080B10, 0 12px 20px -10px rgba(0,0,0,.9);
+        transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        filter: brightness(1.12); border-color: #3a4a60;
+    }
+    .stButton > button:active, .stDownloadButton > button:active {
+        transform: translateY(3px); box-shadow: 0 1px 0 #080B10;
+    }
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(180deg, #FFCB2E, var(--amber)); color: #151000;
+        border-color: #FFD966; box-shadow: 0 4px 0 var(--amber-deep), 0 14px 24px -10px rgba(245,183,0,.45);
+    }
+    .stButton > button[kind="primary"]:active {box-shadow: 0 1px 0 var(--amber-deep);}
+
+    /* ---------- panels ---------- */
+    [data-testid="stExpander"] {
+        border: 1px solid var(--line) !important; border-radius: 14px !important;
+        background: linear-gradient(180deg, #0F151D, #0B1016);
+        box-shadow: 0 14px 24px -18px rgba(0,0,0,.95);
+        transition: border-color .2s ease;
+    }
+    [data-testid="stExpander"]:hover {border-color: #2B384A !important;}
+    [data-testid="stExpander"] summary p {font-weight: 500;}
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+        box-shadow: 0 16px 28px -20px rgba(0,0,0,.95);
+    }
+    [data-testid="stFileUploaderDropzone"] {
+        border: 1.5px dashed #2D3B4F; border-radius: 16px; background: var(--surface);
+    }
+    hr {border-color: var(--line) !important;}
+    [data-testid="stAlert"] {border-radius: 14px; border: 1px solid var(--line);}
+
+    /* ---------- badges and notes ---------- */
     .hg-badge {
-        display: inline-block; padding: 2px 10px; border-radius: 999px;
-        font-size: 0.78rem; font-weight: 600;
+        display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: .72rem;
+        font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        border: 1px solid currentColor;
     }
     .hg-note {
-        background: #EFF6FF; border-left: 4px solid #1D4ED8;
-        padding: 10px 14px; border-radius: 6px; color: #1E3A8A;
-        font-size: 0.9rem;
+        background: linear-gradient(90deg, rgba(245,183,0,.10), rgba(245,183,0,.02));
+        border: 1px solid rgba(245,183,0,.28); border-left: 3px solid var(--amber);
+        padding: 12px 16px; border-radius: 10px; color: #D8C27A; font-size: .9rem;
     }
-    .hg-pass {color: #15803D; font-weight: 600;}
-    .hg-fail {color: #B91C1C; font-weight: 600;}
-    .hg-skip {color: #64748B; font-weight: 600;}
+    .hg-pass {color: #5EE0A0; font-weight: 600;}
+    .hg-fail {color: #FF6B6B; font-weight: 600;}
+    .hg-skip {color: var(--muted); font-weight: 600;}
     </style>
     """,
     unsafe_allow_html=True
@@ -135,6 +323,92 @@ def badge(severity):
         f'style="color:{colour};background:{background}">'
         f'{html.escape(str(severity))}</span>'
     )
+
+
+# ==================================================
+# SOURCE PAGE VIEWER (evidence you can see)
+# ==================================================
+
+RAW_DIR = BASE_DIR / "data" / "raw"
+
+
+def _norm(text):
+
+    return " ".join(
+        "".join(ch.lower() if ch.isalnum() else " " for ch in text).split()
+    )
+
+
+@st.cache_data(show_spinner=False)
+def find_pdf(label):
+    """Locate a source PDF in data/raw by file name or by document label."""
+
+    if not RAW_DIR.exists():
+        return None
+
+    wanted = _norm(Path(label).stem)
+
+    for path in sorted(RAW_DIR.rglob("*.pdf")):
+
+        name = _norm(path.stem)
+
+        if name == wanted or wanted in name:
+            return str(path)
+
+    return None
+
+
+@st.cache_data(show_spinner=False)
+def render_page(pdf_path, page_number, dpi=100):
+    """Render one PDF page to PNG bytes (None if unavailable)."""
+
+    try:
+        import pymupdf
+
+        with pymupdf.open(pdf_path) as document:
+
+            if not 1 <= page_number <= len(document):
+                return None
+
+            return document[page_number - 1].get_pixmap(
+                dpi=dpi
+            ).tobytes("png")
+
+    except Exception:
+        return None
+
+
+def cited_pages(evidence):
+    """List of (document label, page number) cited by an observation."""
+
+    pages = evidence.get("pages")
+    cited = []
+
+    if isinstance(pages, dict):
+
+        for document, numbers in pages.items():
+            for number in numbers:
+                if isinstance(number, int):
+                    cited.append((document, number))
+
+    elif isinstance(pages, list):
+
+        sources = [
+            part.strip()
+            for part in str(evidence.get("source_file", "")).split(",")
+            if part.strip()
+        ]
+
+        document = next(
+            (name for name in sources if find_pdf(name)),
+            sources[0] if sources else ""
+        )
+
+        for number in pages:
+            if isinstance(number, int):
+                cited.append((document, number))
+
+    return cited[:6]
 
 
 # ==================================================
@@ -163,7 +437,49 @@ drawings = load_json("drawing_references.json")
 cross = load_json("cross_document_findings.json")
 plan = load_json("plan_profile_findings.json")
 classification = load_json("chainage_classification.json")
-schedule_checks = load_json("schedule_consistency_findings.json")
+CHECK_FILES = {
+    "Schedules A, C, D and TCS": "schedule_consistency_findings.json",
+    "Schedule B": "schedule_b_findings.json",
+    "Alignment (KMZ)": "alignment_findings.json",
+    "Curve report": "curve_findings.json",
+    "Cost estimate": "estimate_findings.json",
+}
+
+check_sources = {
+    label: load_json(filename)
+    for label, filename in CHECK_FILES.items()
+}
+
+# Combined view used by the Overview, Cross-Document and Observations pages
+schedule_checks = None
+
+if any(check_sources.values()):
+
+    schedule_checks = {
+        "checks_passed": 0,
+        "checks_failed": 0,
+        "checks_skipped": 0,
+        "checks_run": [],
+        "findings": [],
+        "limitation": ""
+    }
+
+    for label, data in check_sources.items():
+
+        if not data:
+            continue
+
+        schedule_checks["checks_passed"] += data.get("checks_passed", 0)
+        schedule_checks["checks_failed"] += data.get("checks_failed", 0)
+        schedule_checks["checks_skipped"] += data.get("checks_skipped", 0)
+
+        for item in data.get("checks_run", []):
+            schedule_checks["checks_run"].append(
+                {**item, "module": label}
+            )
+
+        schedule_checks["findings"].extend(data.get("findings", []))
+        schedule_checks["limitation"] = data.get("limitation", "")
 engineering_observations = load_json(
     "engineering_observations.json"
 )
@@ -173,8 +489,29 @@ engineering_observations = load_json(
 # SIDEBAR
 # ==================================================
 
-st.sidebar.title("🛣️ HighwayGuard AI")
-st.sidebar.caption("Intelligent DPR Validation Platform")
+def _icon_data_uri():
+
+    import base64
+
+    try:
+        data = (ASSETS / "logo_mark.png").read_bytes()
+        return "data:image/png;base64," + base64.b64encode(data).decode()
+    except OSError:
+        return ""
+
+
+st.sidebar.markdown(
+    f"""
+    <div class="hg-brand">
+        <div class="hg-brand-mark"><img src="{_icon_data_uri()}" alt=""></div>
+        <div>
+            <div class="hg-brand-name">HighwayGuard</div>
+            <div class="hg-brand-sub">DPR validation</div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 st.sidebar.divider()
 
 page = st.sidebar.radio(
@@ -195,23 +532,45 @@ page = st.sidebar.radio(
 st.sidebar.divider()
 
 st.sidebar.caption("Project: NH-753B")
-st.sidebar.caption("Prototype Version 1.2")
+st.sidebar.caption("Prototype 1.3")
 
 
 # ==================================================
 # MAIN HEADER
 # ==================================================
 
-st.markdown(
-    """
-    <div class="hg-header">
-        <h1>🛣️ HighwayGuard AI</h1>
-        <p>Evidence-assisted Detailed Project Report validation
-        &nbsp;·&nbsp; Project: NH-753B</p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+if page == "Project Overview":
+
+    st.markdown(
+        """
+        <div class="hg-hero">
+            <div class="hg-scene"><div class="hg-road"></div></div>
+            <div class="hg-eyebrow">DPR review assistant &nbsp;/&nbsp; NH-753B</div>
+            <h1>Highway<span>Guard</span></h1>
+            <p>Every number in the DPR set re-derived and traced to its source
+            page, so the reviewing officer starts from evidence, not from a blank
+            checklist.</p>
+            <div class="hg-chips">
+                <span class="hg-chip">Evidence-linked</span>
+                <span class="hg-chip">Severity-ranked</span>
+                <span class="hg-chip">Pending officer review</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+else:
+
+    st.markdown(
+        f"""
+        <div class="hg-bar">
+            <span>HIGHWAYGUARD &nbsp;/&nbsp; {html.escape(page).upper()}</span>
+            <span>NH-753B &nbsp;&middot;&nbsp; PENDING OFFICER REVIEW</span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 
 def review_note():
@@ -267,7 +626,7 @@ if page == "Project Overview":
     )
 
     col4.metric(
-        "Chainages Needing Verification",
+        "Chainages to verify",
         plan["points_requiring_verification"]
     )
 
@@ -301,7 +660,7 @@ if page == "Project Overview":
             ["Critical", "Major", "Minor", "Advisory"]
         ):
             column.metric(
-                f"{SEVERITY_ICONS[level]} {level}",
+                level,
                 summary.get(level, 0)
             )
 
@@ -334,24 +693,30 @@ if page == "Project Overview":
     st.divider()
     st.subheader("Validation Status")
 
-    checks_text = "Not run"
+    module_rows = []
 
-    if schedule_checks:
+    for label, data in check_sources.items():
 
-        checks_text = (
-            f'{schedule_checks.get("checks_passed", 0)} passed, '
-            f'{schedule_checks.get("checks_failed", 0)} with findings, '
-            f'{schedule_checks.get("checks_skipped", 0)} skipped'
-        )
+        if data:
+
+            module_rows.append((
+                label,
+                f'{data.get("checks_passed", 0)} passed, '
+                f'{data.get("checks_failed", 0)} with findings, '
+                f'{len(data.get("findings", []))} findings'
+            ))
+
+        else:
+
+            module_rows.append((label, "Not run"))
 
     status_data = pd.DataFrame({
         "Validation": [
             "TCS Schedule arithmetic and continuity",
             "Drawing Reference Extraction",
             "Schedule-to-Drawing Matching",
-            "Plan & Profile Chainages",
-            "Schedule Consistency Rules"
-        ],
+            "Plan & Profile Chainages"
+        ] + [row[0] for row in module_rows],
         "Result": [
             "No findings detected"
             if len(tcs_findings) == 0
@@ -363,10 +728,8 @@ if page == "Project Overview":
             f'{cross["schedule_sections_extracted"]} sections matched',
 
             f'{plan["points_requiring_verification"]} '
-            "require verification",
-
-            checks_text
-        ]
+            "require verification"
+        ] + [row[1] for row in module_rows]
     })
 
     st.dataframe(
@@ -442,7 +805,7 @@ elif page == "Document Upload":
         for file in uploaded_files:
 
             st.write(
-                f"📄 **{file.name}** — "
+                f"**{file.name}** — "
                 f"{file.size / 1024:.2f} KB"
             )
 
@@ -502,7 +865,7 @@ elif page == "Document Upload":
             for file in existing_files:
 
                 st.write(
-                    f"📄 {file.name} — "
+                    f"{file.name} — "
                     f"{file.stat().st_size / 1024:.2f} KB"
                 )
 
@@ -1070,7 +1433,7 @@ elif page == "Engineering Observations":
     col1, col2, col3, col4, col5 = st.columns(5)
 
     col1.metric(
-        "Total Observations",
+        "Total",
         engineering_observations.get(
             "total_observations",
             len(observations)
@@ -1082,7 +1445,7 @@ elif page == "Engineering Observations":
         ["Critical", "Major", "Minor", "Advisory"]
     ):
         column.metric(
-            f"{SEVERITY_ICONS[level]} {level}",
+            level,
             severity_summary.get(level, 0)
         )
 
@@ -1170,11 +1533,9 @@ elif page == "Engineering Observations":
 
             severity = item.get("severity", "Unknown")
 
-            icon = SEVERITY_ICONS.get(severity, "⚪")
-
             with st.expander(
-                f'{icon} {item.get("observation_id", "N/A")} | '
-                f'{severity} | '
+                f'[{str(severity).upper()}]   '
+                f'{item.get("observation_id", "N/A")}   -   '
                 f'{item.get("title", "Untitled")}'
             ):
 
@@ -1235,9 +1596,45 @@ elif page == "Engineering Observations":
 
                 if item.get("finding_details"):
 
-                    with st.expander("Detailed Validation Evidence"):
+                    if st.checkbox(
+                        "Show detailed validation evidence",
+                        key=f'detail_{item.get("observation_id")}'
+                    ):
 
                         st.json(item["finding_details"])
+
+                pages_to_show = cited_pages(evidence)
+
+                if pages_to_show:
+
+                    if st.checkbox(
+                        "Show cited source pages",
+                        key=f'pages_{item.get("observation_id")}'
+                    ):
+
+                        for document, number in pages_to_show:
+
+                            pdf_path = find_pdf(document)
+
+                            image = (
+                                render_page(pdf_path, number)
+                                if pdf_path else None
+                            )
+
+                            if image:
+
+                                st.image(
+                                    image,
+                                    caption=f"{document} - page {number}",
+                                    **STRETCH_IMAGE
+                                )
+
+                            else:
+
+                                st.caption(
+                                    f"{document} - page {number}: source "
+                                    "PDF not found in data/raw."
+                                )
 
                 st.write(
                     "**Recommended Action:**",
@@ -1297,6 +1694,7 @@ elif page == "Engineering Observations":
             st.dataframe(
                 pd.DataFrame([
                     {
+                        "Module": item.get("module", ""),
                         "Rule": item["rule_id"],
                         "Check": item["check"],
                         "Result": item["result"],

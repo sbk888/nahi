@@ -87,9 +87,10 @@ class Doc:
 # --------------------------------------------------------------------------
 
 class Collector:
-    def __init__(self):
+    def __init__(self, default_category="Schedule Consistency"):
         self.findings = []
         self.checks = []
+        self.default_category = default_category
 
     def check(self, rule_id, name, source, passed, detail, skipped=False):
         self.checks.append({
@@ -102,11 +103,11 @@ class Collector:
 
     def finding(self, rule_id, severity, title, issue, source_documents,
                 pages, extracted, expected, recommendation,
-                reference=None, category="Schedule Consistency"):
+                reference=None, category=None):
         self.findings.append({
             "finding_id": f"SCV-{len(self.findings) + 1:03d}",
             "rule_id": rule_id,
-            "category": category,
+            "category": category or self.default_category,
             "severity": severity,
             "title": title,
             "issue": issue,
@@ -756,6 +757,72 @@ def check_tcs_drawings(drawing_doc, tcs, refs, out):
     out.check("TD-03", "Road widths: title vs dimension vs schedule",
               "TCS Schedule, TCS drawings", flagged == 0,
               f"{flagged} discrepancies")
+
+
+# --------------------------------------------------------------------------
+# Shared helpers for the extended validators
+# --------------------------------------------------------------------------
+
+RAW_DIR = BASE_DIR / "data" / "raw"
+SEVERITY_ORDER = {"Critical": 0, "Major": 1, "Minor": 2, "Advisory": 3}
+
+
+def find_raw(pattern, suffixes=(".xlsx", ".kmz", ".pdf")):
+    """Locate a raw input file (any sub-folder of data/raw) by regex on its name."""
+    if not RAW_DIR.exists():
+        return None
+    for path in sorted(RAW_DIR.rglob("*")):
+        if path.suffix.lower() in suffixes and \
+                re.search(pattern, norm_name(path.stem)):
+            return path
+    return None
+
+
+def save_result(out, filename, validation_type, documents):
+    """Sort findings, number them with a prefix and write the JSON file."""
+    out.findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["rule_id"]))
+    prefix = Path(filename).stem.split("_")[0].upper()[:3]
+    for i, f in enumerate(out.findings, 1):
+        f["finding_id"] = f"{prefix}-{i:03d}"
+    summary = {s: sum(f["severity"] == s for f in out.findings)
+               for s in SEVERITY_ORDER}
+    result = {
+        "project": "NH-753B",
+        "validation_type": validation_type,
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "documents_checked": documents,
+        "checks_run": out.checks,
+        "checks_passed": sum(c["result"] == "PASS" for c in out.checks),
+        "checks_failed": sum(c["result"] == "FAIL" for c in out.checks),
+        "checks_skipped": sum(c["result"] == "SKIPPED" for c in out.checks),
+        "severity_summary": summary,
+        "findings": out.findings,
+        "limitation": (
+            "Rules read extracted file contents. Findings are review aids: "
+            "each must be confirmed against the source by a qualified "
+            "engineer."),
+    }
+    OBS_DIR.mkdir(parents=True, exist_ok=True)
+    (OBS_DIR / filename).write_text(
+        json.dumps(result, indent=4, ensure_ascii=False), encoding="utf-8")
+    print(f"Checks run: {len(out.checks)} (pass {result['checks_passed']}, "
+          f"fail {result['checks_failed']}, skipped {result['checks_skipped']})")
+    print(f"Findings: {len(out.findings)}  {summary}")
+    for f in out.findings:
+        print(f"  {f['finding_id']} [{f['severity']}] {f['rule_id']}: {f['title']}")
+    return result
+
+
+def design_speed_sections(sd):
+    """(from_m, to_m) of the 80 km/h stretches listed in Schedule D Annexure II."""
+    text, off = sd.slice_between(r"Deviation in Design Speed", r"\Z")
+    rows = parse_range_rows(sd, text, off, r"(\d+)\s+(\d+)\s*km/h")
+    return [(ch2m(r["from"]), ch2m(r["to"])) for r in rows]
+
+
+def load_tcs_sections():
+    path = OBS_DIR / "tcs_sections.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
 
 
 # --------------------------------------------------------------------------

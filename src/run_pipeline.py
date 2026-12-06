@@ -31,6 +31,10 @@ STEPS = [
     ("Chainage classification", "chainage_evidence_classifier.py", False),
     ("Schedule consistency validation",
      "schedule_consistency_validator.py", False),
+    ("Schedule B cross-checks", "schedule_b_validator.py", False),
+    ("Alignment (KMZ) checks", "alignment_validator.py", False),
+    ("Curve report checks", "curve_report_validator.py", False),
+    ("Cost estimate checks", "estimate_validator.py", False),
     ("Engineering observations", "validator.py", False),
     ("Consolidated report", "report_generator.py", False),
 ]

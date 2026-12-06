@@ -3,41 +3,46 @@
 ## 1. Architecture
 ```
 data/raw/*.pdf --extractor--> data/processed/*.json (pages[{page_number,text}])
+data/raw/*.xlsx, *.kmz  ------------------------------------------+
    +--> tcs_validator ---------------> tcs_sections.json, tcs_findings.json
    +--> drawing_reference_inspector -> drawing_references.json
    +--> cross_document_validator ----> cross_document_findings.json
    +--> plan_profile_validator + chainage scripts -> plan_profile_findings.json ...
    +--> schedule_consistency_validator -> schedule_consistency_findings.json
+   +--> schedule_b_validator ---------> schedule_b_findings.json
+   +--> alignment_validator ----------> alignment_findings.json
+   +--> curve_report_validator -------> curve_findings.json
+   +--> estimate_validator -----------> estimate_findings.json
                     |
                validator.py -> engineering_observations.json
                     |
             report_generator.py -> reports/*.md, *.json
                     |
-               app/app.py (Streamlit)
+               app/app.py (Streamlit, with source-page viewer)
 ```
 `src/run_pipeline.py` runs the steps in order and removes stale outputs first.
 
 ## 2. Validation logic
 Tables are parsed from whitespace-flattened page text with regular expressions.
-Each rule records PASS / FAIL / SKIPPED in `checks_run`. SKIPPED means a table
-could not be parsed; it is never reported as a pass.
+Each rule records PASS / FAIL / SKIPPED in `checks_run`; SKIPPED means a table
+could not be parsed and is never reported as a pass. Reference values (minimum
+radius, minimum K) are read from the workbook's own tables; no engineering
+constant is assumed.
 
-| Rule | Check | Source |
-|---|---|---|
-| SD-01/02 | Design-speed table total and row arithmetic | Schedule D Annex II |
-| SD-03 | One governing manual is defined | Schedule D cl. 2(a), Annex I |
-| SC-01/02 | Tree plantation totals and row arithmetic | Schedule C cl. 11 |
-| SC-03 | Toll-plaza service road has a supporting TCS | Schedule C cl. 2.1 vs TCS schedule |
-| SC-04 | MLFF vs conventional plaza provisions | Schedule C cl. 2.1 |
-| SC-05 | Lay-bye / bus shelter not in a cutting TCS | Schedule C cl. 5, 6.1 vs TCS schedule |
-| SA-01/02/03 | Land-use total, contiguity, protected-area clearance | Schedule A |
-| SA-04/05/06 | RoW and carriageway totals; project length | Schedule A |
-| SA-07/08 | Structure counts vs listed items | Schedule A |
-| SA-09 | Existing-to-design chainage table populated | Schedule A App. A-IV |
-| XD-01 | Same circular, same date | Schedules C and D |
-| TD-01/02 | TCS schedule rows and totals vs drawing tables | TCS schedule, TCS drawings |
-| TD-03/04/05 | Road width and sides: title vs dimension vs schedule | TCS drawings, TCS schedule |
-| PP | Endpoints vs Plan & Profile labels: exact, within 1 m, or between labels on the same sheet | Plan & Profile |
+| Rule | Check |
+|---|---|
+| SD-01..03, SC-01..05, SA-01..09, XD-01 | Schedules A, C, D: totals, counts, dates, single governing manual, clearances, facility locations, toll-plaza service road, empty Appendix A-IV |
+| TD-01..05 | TCS schedule vs TCS drawings: rows, totals, road width and sides |
+| SB-01, SB-06 | Every Schedule B row citing a TCS must match the TCS schedule range; stated length vs chainage difference |
+| SB-02..05 | TCS road sections present in Schedule B; separator total; underpass locations vs TCS |
+| AL-01..05 | KMZ stations, end chainage, Schedule A coordinates, station spacing, total length |
+| CV-01..06 | Curve report: minimum radius, K values, design speed vs Schedule D, label of K column, curve signs |
+| CE-01..04 | Recap: formula base vs label, total labels vs formulas, escalation period, blank lines, numbering |
+| CE-06 | Abstract sheets: quantity x rate = amount |
+| CE-07 | Estimate quantities vs Schedule C |
+| CE-08 | Estimate bridges vs Schedule B (chainage, span arrangement) |
+| CE-09 | #REF! / #N/A errors, split into sheets that feed the recap and others |
+| PP | Plan & Profile endpoints: exact, within 1 m, or between labels on the same sheet |
 
 ## 3. Observation schema
 `observation_id, category, severity, title, description, evidence{source_file,
@@ -46,17 +51,18 @@ status`. `pages` is a list for single-document findings and a
 `{document: [pages]}` map for cross-document findings.
 
 ## 4. Performance and accuracy assessment
-Test set: NH-753B sample DPR (Schedules A, C, D, TCS schedule, TCS drawings,
-Plan & Profile). The pipeline without re-extraction completes in seconds.
+Test set: the NH-753B sample DPR. The whole pipeline without PDF re-extraction
+takes about 15 seconds (the cost estimate workbook takes most of it).
 
 | Measure | Result |
 |---|---|
 | TCS sections extracted | 126 of 126 (total 56,230 m) |
-| Schedule rule checks | 14 recorded: 11 pass, 3 with findings, 0 skipped |
-| Observations | 17 (9 Major, 8 Minor) |
+| Rule checks recorded | 33: 23 pass, 10 with findings, 0 skipped |
+| Observations | 53 (27 Major, 16 Minor, 10 Advisory) |
 | Plan & Profile endpoints accounted for | 252 of 252 |
-| Findings whose numbers were re-derived from source text | 17 of 17 (during development) |
-| Findings visually confirmed on the PDF page | 1 (SA-09) |
+| False positives found and removed during development | 3 classes (100 chainage alerts; column-numbering rows read as data; "5th km stone" matched as km stone) |
+| Findings whose figures were re-derived from the source | Schedules A, C, D, TCS; Schedule B (4 checked on the page text); estimate recap formulas and error cells inspected directly |
+| Findings visually confirmed on the PDF page | 1 (empty Appendix A-IV) |
 | Findings reviewed by a highway engineer | **0 - to be completed** |
 
 Precision and recall against expert review have not been measured. Complete the
@@ -66,16 +72,17 @@ before then.
 ## 5. Limitations
 - Text layer only. Scanned pages need OCR (not implemented). Drawing geometry is
   not read, only text on the drawing.
-- Table parsers target this DPR's layout. Other templates may give SKIPPED
+- Table parsers target this DPR's layout; other templates may give SKIPPED
   checks and need parser configuration.
 - Severity is assigned by rule, not by engineering judgement.
-- Clause references cite the documents themselves (e.g. Schedule D cl. 2(a)).
-  Exact IRC / MoRTH clause numbers are not yet cited.
-- Not covered: Schedule B (61 pages), cost estimate / BOQ, pavement design,
-  traffic survey, curve reports, KMZ alignment.
-- The Plan & Profile check confirms a label exists on the sheet grid, not that
-  the geometry is correct.
+- Clause references cite the DPR documents (e.g. Schedule D cl. 2(a)); exact
+  IRC / MoRTH clause numbers are not yet cited.
+- The KMZ station points may be label positions; AL-04 is advisory for that reason.
+- Quantity comparisons depend on matching item descriptions; units are not
+  converted. Items that cannot be matched are skipped, not passed.
+- Not covered: pavement design report, traffic survey, DPR main report, road
+  furniture drawing, PPT.
 
 ## 6. Potential for further development
-Priority order: Schedule B structure and wall chainages vs TCS; curve reports vs
-signage and design speed; BOQ quantity reconciliation; clause library; OCR.
+Priority: pavement crust vs TCS; traffic survey vs lanes and toll plaza; DPR
+report vs schedules; clause library; OCR; configurable parsers.
